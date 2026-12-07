@@ -2,7 +2,9 @@ package com.example.phonenet_mobile.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.phonenet_mobile.data.network.InternetTestResult
 import com.example.phonenet_mobile.data.network.PhoneNetTcpClient
+import com.example.phonenet_mobile.data.network.Socks5ConnectionManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,7 +16,8 @@ import java.net.ConnectException
 import java.net.SocketTimeoutException
 
 open class PhoneNetViewModel(
-    private val tcpClient: PhoneNetTcpClient = PhoneNetTcpClient()
+    private val tcpClient: PhoneNetTcpClient = PhoneNetTcpClient(),
+    private val connectionManager: Socks5ConnectionManager = Socks5ConnectionManager()
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PhoneNetUiState())
     val uiState: StateFlow<PhoneNetUiState> = _uiState.asStateFlow()
@@ -23,9 +26,43 @@ open class PhoneNetViewModel(
 
     fun sendHello() = sendCommand(command = "HELLO") { tcpClient.sendHello() }
 
+    fun testHttp() = testInternet("HTTP") { connectionManager.testHttp() }
+
+    fun testHttps() = testInternet("HTTPS") { connectionManager.testHttps() }
+
     fun clearResults() {
-        if (!_uiState.value.isLoading) {
+        if (!_uiState.value.isLoading && !_uiState.value.internetIsLoading) {
             _uiState.value = PhoneNetUiState()
+        }
+    }
+
+    private fun testInternet(protocol: String, request: suspend () -> InternetTestResult) {
+        if (_uiState.value.isLoading || _uiState.value.internetIsLoading) return
+        _uiState.value = _uiState.value.copy(
+            internetStatus = InternetConnectionStatus.CONNECTING,
+            internetIsLoading = true,
+            internetErrorMessage = null,
+            httpResult = if (protocol == "HTTP") null else _uiState.value.httpResult,
+            httpsResult = if (protocol == "HTTPS") null else _uiState.value.httpsResult
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val result = request()
+                _uiState.value = _uiState.value.copy(
+                    internetStatus = if (protocol == "HTTP") InternetConnectionStatus.HTTP_SUCCESS else InternetConnectionStatus.HTTPS_SUCCESS,
+                    internetIsLoading = false,
+                    httpResult = if (protocol == "HTTP") result.statusLine else _uiState.value.httpResult,
+                    httpsResult = if (protocol == "HTTPS") result.statusLine else _uiState.value.httpsResult
+                )
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    internetStatus = InternetConnectionStatus.ERROR,
+                    internetIsLoading = false,
+                    internetErrorMessage = exception.message ?: "Internet connection test failed"
+                )
+            }
         }
     }
 

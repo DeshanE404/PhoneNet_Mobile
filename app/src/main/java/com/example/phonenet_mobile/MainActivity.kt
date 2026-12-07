@@ -24,6 +24,8 @@ class MainActivity : ComponentActivity() {
                     uiState = uiState,
                     onPingClick = phoneNetViewModel::sendPing,
                     onHelloClick = phoneNetViewModel::sendHello,
+                    onHttpClick = phoneNetViewModel::testHttp,
+                    onHttpsClick = phoneNetViewModel::testHttps,
                     onClearClick = phoneNetViewModel::clearResults
                 )
             }
