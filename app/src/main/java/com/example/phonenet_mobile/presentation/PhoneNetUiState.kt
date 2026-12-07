@@ -7,10 +7,24 @@ enum class ConnectionStatus {
     ERROR
 }
 
+enum class InternetConnectionStatus {
+    DISCONNECTED,
+    CONNECTING,
+    SOCKS5_CONNECTED,
+    HTTP_SUCCESS,
+    HTTPS_SUCCESS,
+    ERROR
+}
+
 data class PhoneNetUiState(
     val connectionStatus: ConnectionStatus = ConnectionStatus.DISCONNECTED,
     val isLoading: Boolean = false,
     val lastCommand: String? = null,
     val lastResponse: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val internetStatus: InternetConnectionStatus = InternetConnectionStatus.DISCONNECTED,
+    val internetIsLoading: Boolean = false,
+    val httpResult: String? = null,
+    val httpsResult: String? = null,
+    val internetErrorMessage: String? = null
 )

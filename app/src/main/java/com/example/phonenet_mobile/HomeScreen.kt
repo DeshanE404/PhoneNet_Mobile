@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.phonenet_mobile.data.network.PhoneNetTcpClient
 import com.example.phonenet_mobile.presentation.ConnectionStatus
+import com.example.phonenet_mobile.presentation.InternetConnectionStatus
 import com.example.phonenet_mobile.presentation.PhoneNetUiState
 import com.example.phonenet_mobile.ui.theme.PhoneNet_MobileTheme
 
@@ -27,6 +28,8 @@ fun HomeScreen(
     uiState: PhoneNetUiState,
     onPingClick: () -> Unit,
     onHelloClick: () -> Unit,
+    onHttpClick: () -> Unit,
+    onHttpsClick: () -> Unit,
     onClearClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -62,6 +65,12 @@ fun HomeScreen(
                     }
                 }
             }
+            InternetConnectionCard(
+                uiState = uiState,
+                onHttpClick = onHttpClick,
+                onHttpsClick = onHttpsClick,
+                onClearClick = onClearClick
+            )
             uiState.errorMessage?.let { message ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Text(message, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onErrorContainer)
@@ -80,6 +89,50 @@ fun HomeScreen(
             }
             if (uiState.lastResponse != null || uiState.errorMessage != null) {
                 TextButton(onClick = onClearClick, enabled = !uiState.isLoading, modifier = Modifier.align(Alignment.End)) {
+                    Text("Clear results")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InternetConnectionCard(
+    uiState: PhoneNetUiState,
+    onHttpClick: () -> Unit,
+    onHttpsClick: () -> Unit,
+    onClearClick: () -> Unit
+) {
+    val statusLabel = when (uiState.internetStatus) {
+        InternetConnectionStatus.DISCONNECTED -> "Disconnected"
+        InternetConnectionStatus.CONNECTING -> "Connecting…"
+        InternetConnectionStatus.SOCKS5_CONNECTED -> "SOCKS5 Connected"
+        InternetConnectionStatus.HTTP_SUCCESS -> "HTTP Test Successful"
+        InternetConnectionStatus.HTTPS_SUCCESS -> "HTTPS Test Successful"
+        InternetConnectionStatus.ERROR -> "Connection Failed"
+    }
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("PhoneNet Internet Connection", style = MaterialTheme.typography.titleMedium)
+            Text("SOCKS5: 127.0.0.1:27184", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(statusLabel)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onHttpClick, enabled = !uiState.internetIsLoading, modifier = Modifier.weight(1f)) { Text("HTTP") }
+                OutlinedButton(onClick = onHttpsClick, enabled = !uiState.internetIsLoading, modifier = Modifier.weight(1f)) { Text("HTTPS") }
+            }
+            if (uiState.internetIsLoading) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text("Testing through SOCKS5…", Modifier.padding(start = 10.dp))
+                }
+            }
+            uiState.httpResult?.let { Text("HTTP response: $it") }
+            uiState.httpsResult?.let { Text("HTTPS response: $it") }
+            uiState.internetErrorMessage?.let { message ->
+                Text(message, color = MaterialTheme.colorScheme.error)
+            }
+            if (uiState.httpResult != null || uiState.httpsResult != null || uiState.internetErrorMessage != null) {
+                TextButton(onClick = onClearClick, enabled = !uiState.internetIsLoading, modifier = Modifier.align(Alignment.End)) {
                     Text("Clear results")
                 }
             }
@@ -118,6 +171,8 @@ private fun HomeScreenPreview() {
             ),
             onPingClick = {},
             onHelloClick = {},
+            onHttpClick = {},
+            onHttpsClick = {},
             onClearClick = {}
         )
     }
