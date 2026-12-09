@@ -30,6 +30,48 @@ open class PhoneNetViewModel(
 
     fun testHttps() = testInternet("HTTPS") { connectionManager.testHttps() }
 
+    fun requestVpnStart() {
+        if (_uiState.value.vpnStatus != VpnConnectionStatus.TUNNEL_CONNECTED) {
+            _uiState.value = _uiState.value.copy(vpnStatus = VpnConnectionStatus.STARTING, vpnErrorMessage = null)
+        }
+    }
+
+    fun onVpnStartCancelled() {
+        _uiState.value = _uiState.value.copy(
+            vpnStatus = VpnConnectionStatus.STOPPED,
+            vpnErrorMessage = "VPN permission was not granted"
+        )
+    }
+
+    fun onVpnStateChanged(
+        state: String?,
+        error: String?,
+        txPackets: Long = 0,
+        txBytes: Long = 0,
+        rxPackets: Long = 0,
+        rxBytes: Long = 0
+    ) {
+        _uiState.value = when (state) {
+            "starting" -> _uiState.value.copy(vpnStatus = VpnConnectionStatus.STARTING, vpnErrorMessage = null)
+            "vpn_interface_ready" -> _uiState.value.copy(vpnStatus = VpnConnectionStatus.VPN_INTERFACE_READY, vpnErrorMessage = null)
+            "connecting_to_proxy" -> _uiState.value.copy(vpnStatus = VpnConnectionStatus.CONNECTING_TO_PROXY, vpnErrorMessage = null)
+            "tunnel_connected" -> _uiState.value.copy(
+                vpnStatus = VpnConnectionStatus.TUNNEL_CONNECTED,
+                vpnErrorMessage = null,
+                vpnTxPackets = txPackets,
+                vpnTxBytes = txBytes,
+                vpnRxPackets = rxPackets,
+                vpnRxBytes = rxBytes
+            )
+            "stopped" -> _uiState.value.copy(vpnStatus = VpnConnectionStatus.STOPPED, vpnErrorMessage = null)
+            "error" -> _uiState.value.copy(
+                vpnStatus = VpnConnectionStatus.ERROR,
+                vpnErrorMessage = error ?: "HEV tunnel failed"
+            )
+            else -> _uiState.value
+        }
+    }
+
     fun clearResults() {
         if (!_uiState.value.isLoading && !_uiState.value.internetIsLoading) {
             _uiState.value = PhoneNetUiState()

@@ -20,6 +20,7 @@ import com.example.phonenet_mobile.data.network.PhoneNetTcpClient
 import com.example.phonenet_mobile.presentation.ConnectionStatus
 import com.example.phonenet_mobile.presentation.InternetConnectionStatus
 import com.example.phonenet_mobile.presentation.PhoneNetUiState
+import com.example.phonenet_mobile.presentation.VpnConnectionStatus
 import com.example.phonenet_mobile.ui.theme.PhoneNet_MobileTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -30,6 +31,8 @@ fun HomeScreen(
     onHelloClick: () -> Unit,
     onHttpClick: () -> Unit,
     onHttpsClick: () -> Unit,
+    onVpnStartClick: () -> Unit,
+    onVpnStopClick: () -> Unit,
     onClearClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -70,6 +73,11 @@ fun HomeScreen(
                 onHttpClick = onHttpClick,
                 onHttpsClick = onHttpsClick,
                 onClearClick = onClearClick
+            )
+            VpnConnectionCard(
+                uiState = uiState,
+                onStartClick = onVpnStartClick,
+                onStopClick = onVpnStopClick
             )
             uiState.errorMessage?.let { message ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
@@ -141,6 +149,55 @@ private fun InternetConnectionCard(
 }
 
 @Composable
+private fun VpnConnectionCard(
+    uiState: PhoneNetUiState,
+    onStartClick: () -> Unit,
+    onStopClick: () -> Unit
+) {
+    val statusLabel = when (uiState.vpnStatus) {
+        VpnConnectionStatus.STOPPED -> "STOPPED"
+        VpnConnectionStatus.STARTING -> "STARTING"
+        VpnConnectionStatus.VPN_INTERFACE_READY -> "VPN_INTERFACE_READY"
+        VpnConnectionStatus.CONNECTING_TO_PROXY -> "CONNECTING_TO_PROXY"
+        VpnConnectionStatus.TUNNEL_CONNECTED -> "TUNNEL_CONNECTED"
+        VpnConnectionStatus.ERROR -> "ERROR"
+    }
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("PhoneNet VPN Connection", style = MaterialTheme.typography.titleMedium)
+            Text("VPN interface test only; internet forwarding is not enabled.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Status: $statusLabel")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = onStartClick,
+                    enabled = uiState.vpnStatus == VpnConnectionStatus.STOPPED || uiState.vpnStatus == VpnConnectionStatus.ERROR,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Start VPN") }
+                OutlinedButton(
+                    onClick = onStopClick,
+                    enabled = uiState.vpnStatus == VpnConnectionStatus.STARTING ||
+                        uiState.vpnStatus == VpnConnectionStatus.VPN_INTERFACE_READY ||
+                        uiState.vpnStatus == VpnConnectionStatus.CONNECTING_TO_PROXY ||
+                        uiState.vpnStatus == VpnConnectionStatus.TUNNEL_CONNECTED,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Stop VPN") }
+            }
+            if (uiState.vpnStatus == VpnConnectionStatus.STARTING) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text("Establishing test interface…", Modifier.padding(start = 10.dp))
+                }
+            }
+            uiState.vpnErrorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (uiState.vpnStatus == VpnConnectionStatus.TUNNEL_CONNECTED) {
+                Text("TX: ${uiState.vpnTxPackets} packets / ${uiState.vpnTxBytes} bytes")
+                Text("RX: ${uiState.vpnRxPackets} packets / ${uiState.vpnRxBytes} bytes")
+            }
+        }
+    }
+}
+
+@Composable
 private fun StatusCard(status: ConnectionStatus) {
     val (label, color) = when (status) {
         ConnectionStatus.DISCONNECTED -> "Not connected" to MaterialTheme.colorScheme.outline
@@ -173,6 +230,8 @@ private fun HomeScreenPreview() {
             onHelloClick = {},
             onHttpClick = {},
             onHttpsClick = {},
+            onVpnStartClick = {},
+            onVpnStopClick = {},
             onClearClick = {}
         )
     }
